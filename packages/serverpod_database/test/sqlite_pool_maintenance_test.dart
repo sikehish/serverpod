@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:serverpod_database/serverpod_database.dart';
 import 'package:serverpod_database/src/adapters/sqlite/sqlite_pool_manager.dart';
 import 'package:serverpod_shared/serverpod_shared.dart';
+import 'package:sqlite_async/native.dart';
+import 'package:sqlite_async/sqlite_async.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -25,6 +27,28 @@ void main() {
   tearDown(() async {
     await pool.stop();
     await directory.delete(recursive: true);
+  });
+
+  test('Custom initialization reaches the writer and every reader', () async {
+    pool = SqlitePoolManager(
+      _SerializationManager(),
+      SqliteDatabaseConfig(
+        filePath: '${directory.path}/db',
+        maxConnectionCount: 2,
+      ),
+      openFactoryBuilder: (path, options) =>
+          _TestOpenFactory(path: path, sqliteOptions: options),
+    );
+    final db = await pool.database;
+    expect(db.maxReaders, 2);
+    await db.withAllConnections((writer, readers) async {
+      expect(readers, hasLength(2));
+      expect((await writer.getAll('PRAGMA cache_size')).single['cache_size'], -321);
+      for (final reader in readers) {
+        final result = await reader.getAll('PRAGMA cache_size');
+        expect(result.single['cache_size'], -321);
+      }
+    });
   });
 
   group('Given reader connections with outdated planner statistics, ', () {
@@ -313,4 +337,14 @@ class _SerializationManager extends DatabaseSerializationManager {
 
   @override
   List<TableDefinition> getTargetTableDefinitions() => [];
+}
+
+final class _TestOpenFactory extends NativeSqliteOpenFactory {
+  _TestOpenFactory({required super.path, required super.sqliteOptions});
+
+  @override
+  List<String> pragmaStatements(SqliteOpenOptions options) => [
+    ...super.pragmaStatements(options),
+    'PRAGMA cache_size = -321',
+  ];
 }

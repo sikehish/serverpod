@@ -27,6 +27,7 @@ export 'src/interface/database_session.dart';
 export 'src/interface/definition_restrictions.dart';
 export 'src/interface/provider.dart';
 export 'src/interface/serialization_manager.dart';
+export 'src/interface/sqlite_open_factory.dart';
 export 'src/interface/value_encoder.dart';
 export 'src/migrations/apply_migrations.dart';
 export 'src/migrations/migration_artifacts.dart';

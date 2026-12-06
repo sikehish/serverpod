@@ -629,6 +629,17 @@ void main() {
           expect(createSessionMethod, contains('runMigrations: runMigrations'));
         });
 
+        test('forwards the optional SQLite open factory builder.', () {
+          expect(
+            createSessionMethod,
+            contains('SqliteOpenFactoryBuilder? openFactoryBuilder'),
+          );
+          expect(
+            createSessionMethod,
+            contains('openFactoryBuilder: openFactoryBuilder'),
+          );
+        });
+
         test('calls ClientDatabaseSession.open.', () {
           expect(createSessionMethod, contains('ClientDatabaseSession.open('));
         });

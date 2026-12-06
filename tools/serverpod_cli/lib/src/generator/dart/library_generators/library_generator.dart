@@ -1635,7 +1635,9 @@ return deserializeByClassName(value);
   ///
   /// If [isDebugMode] is true, the database integrity will be verified after
   /// the migrations are applied to provide feedback of possible issues. On a
-  /// Flutter application, this should be set to [kDebugMode].''')
+  /// Flutter application, this should be set to [kDebugMode].
+  ///
+  /// [openFactoryBuilder] customizes initialization of each SQLite connection.''')
                     ..name = 'createSession'
                     ..modifier = MethodModifier.async
                     ..returns = TypeReference(
@@ -1671,6 +1673,15 @@ return deserializeByClassName(value);
                           ..type = refer('bool')
                           ..defaultTo = literalFalse.code,
                       ),
+                      Parameter(
+                        (p) => p
+                          ..name = 'openFactoryBuilder'
+                          ..named = true
+                          ..type = refer(
+                            'SqliteOpenFactoryBuilder?',
+                            'package:serverpod_database/serverpod_database.dart',
+                          ),
+                      ),
                     ])
                     ..body =
                         refer(
@@ -1689,6 +1700,7 @@ return deserializeByClassName(value);
                                 ).property('migrations'),
                                 'runMigrations': refer('runMigrations'),
                                 'isDebugMode': refer('isDebugMode'),
+                                'openFactoryBuilder': refer('openFactoryBuilder'),
                               },
                             )
                             .awaited
@@ -1713,7 +1725,7 @@ return deserializeByClassName(value);
   /// Creates a new client-side database session for the given path, wrapped
   /// with the `serverpod_offline_sync` engine for the tables declared with
   /// `database: sync`. See [createSession] for the [path], [runMigrations] and
-  /// [isDebugMode] parameters.
+  /// [isDebugMode], and [openFactoryBuilder] parameters.
   ///
   /// The [persistentUserId] is the user all local operations belong to. When
   /// omitted, the user must be passed through the transaction.''')
@@ -1753,6 +1765,15 @@ return deserializeByClassName(value);
               ..named = true
               ..type = refer('UuidValue?', serverpodUrl(false)),
           ),
+          Parameter(
+            (p) => p
+              ..name = 'openFactoryBuilder'
+              ..named = true
+              ..type = refer(
+                'SqliteOpenFactoryBuilder?',
+                'package:serverpod_database/serverpod_database.dart',
+              ),
+          ),
         ])
         ..body = Block.of([
           declareFinal('session')
@@ -1767,6 +1788,7 @@ return deserializeByClassName(value);
                               {
                                 'runMigrations': refer('runMigrations'),
                                 'isDebugMode': refer('isDebugMode'),
+                                'openFactoryBuilder': refer('openFactoryBuilder'),
                               },
                             )
                             .awaited,
