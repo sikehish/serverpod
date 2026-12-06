@@ -10,6 +10,102 @@ void main() {
   var serverId = null;
   var passwords = {'serviceSecret': 'longpasswordthatisrequired'};
 
+  group('PostgreSQL timeouts', () {
+    PostgresDatabaseConfig loadTimeouts(
+      Map<String, Object> values, {
+      Map<String, String> environment = const {},
+    }) {
+      final config = ServerpodConfig.loadFromMap(
+        runMode,
+        serverId,
+        {...passwords, 'database': 'password'},
+        {
+          'database': {
+            'dialect': 'postgres',
+            'host': 'localhost',
+            'port': 5432,
+            'name': 'testDb',
+            'user': 'test',
+            ...values,
+          },
+        },
+        environment: environment,
+      );
+      return config.database! as PostgresDatabaseConfig;
+    }
+
+    test('Omitted settings retain the defaults', () {
+      final config = loadTimeouts({});
+      expect(config.connectionTimeout, isNull);
+      expect(config.queryTimeout, isNull);
+    });
+
+    test('Settings are parsed as milliseconds', () {
+      final config = loadTimeouts({
+        'connectionTimeout': 2000,
+        'queryTimeout': 45000,
+      });
+      expect(config.connectionTimeout, const Duration(seconds: 2));
+      expect(config.queryTimeout, const Duration(seconds: 45));
+    });
+
+    test('Environment overrides the configuration map', () {
+      final config = loadTimeouts(
+        {'connectionTimeout': 2000, 'queryTimeout': 45000},
+        environment: {
+          'SERVERPOD_DATABASE_CONNECTION_TIMEOUT': '1500',
+          'SERVERPOD_DATABASE_QUERY_TIMEOUT': '5000',
+        },
+      );
+      expect(config.connectionTimeout, const Duration(milliseconds: 1500));
+      expect(config.queryTimeout, const Duration(seconds: 5));
+    });
+
+    test('Configuration copies retain the timeouts', () {
+      final config = PostgresDatabaseConfig.embedded(
+        dataPath: 'pgdata',
+        name: 'testDb',
+        connectionTimeout: const Duration(seconds: 2),
+        queryTimeout: const Duration(seconds: 45),
+      );
+      for (final copy in [
+        config.withName('other'),
+        config.withPort(5433),
+        config.withResolvedLocalPath(p.absolute('base')),
+      ]) {
+        expect(copy.connectionTimeout, config.connectionTimeout);
+        expect(copy.queryTimeout, config.queryTimeout);
+      }
+    });
+
+    test('Nonpositive and noninteger values are rejected', () {
+      for (final key in ['connectionTimeout', 'queryTimeout']) {
+        for (final value in [0, -1, 1.5, 'invalid']) {
+          expect(() => loadTimeouts({key: value}), throwsArgumentError);
+        }
+      }
+    });
+
+    test('Nonpositive constructor values are rejected', () {
+      expect(
+        () => PostgresDatabaseConfig.embedded(
+          dataPath: 'pgdata',
+          name: 'testDb',
+          connectionTimeout: Duration.zero,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => PostgresDatabaseConfig.embedded(
+          dataPath: 'pgdata',
+          name: 'testDb',
+          queryTimeout: const Duration(milliseconds: -1),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   test(
     'Given a Serverpod config with api server configuration when loading from Map then database configuration is null.',
     () {

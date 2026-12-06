@@ -61,7 +61,6 @@ class PostgresDatabaseConnection
       session,
       query,
       table: table,
-      timeoutInSeconds: 60,
       transaction: transaction,
       include: include,
     );

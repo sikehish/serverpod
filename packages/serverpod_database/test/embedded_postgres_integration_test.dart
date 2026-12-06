@@ -184,6 +184,97 @@ development:
     },
   );
 
+  group('Given an embedded pool with configured timeouts,', () {
+    late Database database;
+
+    setUp(() async {
+      final directory = Directory(
+        Platform.isWindows ? Directory.systemTemp.path : '/tmp',
+      ).createTempSync('sp_timeout_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final pool = DatabaseProvider.forDialect(DatabaseDialect.postgres)
+          .createPoolManager(
+            _TestSerializationManager(),
+            null,
+            PostgresDatabaseConfig.embedded(
+              dataPath: p.join(directory.path, 'pgdata'),
+              name: 'serverpod_test',
+              maxConnectionCount: 1,
+              connectionTimeout: const Duration(seconds: 1),
+              queryTimeout: const Duration(seconds: 1),
+            ),
+          );
+      addTearDown(pool.stop);
+      await pool.started;
+      database = DatabaseConstructor.create(
+        session: _TestSession(() => database),
+        poolManager: pool,
+      );
+      await database.unsafeQuery('SELECT 1');
+    });
+
+    test(
+      'the configured query timeout cancels a long query',
+      () async {
+        await expectLater(
+          database.unsafeQuery('SELECT pg_sleep(3)'),
+          throwsA(
+            isA<DatabaseQueryException>().having(
+              (error) => error.code,
+              'code',
+              PgErrorCode.queryCanceled,
+            ),
+          ),
+        );
+        expect(
+          (await database.unsafeQuery('SELECT 1')).single.single,
+          1,
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 180)),
+    );
+
+    test(
+      'an explicit query timeout overrides the pool default',
+      () async {
+        await expectLater(
+          database.unsafeQuery('SELECT pg_sleep(2)', timeoutInSeconds: 5),
+          completes,
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 180)),
+    );
+
+    test(
+      'the configured connection timeout bounds pool acquisition',
+      () async {
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        final transaction = database.transaction((_) async {
+          entered.complete();
+          await release.future;
+        });
+        try {
+          await entered.future;
+          final stopwatch = Stopwatch()..start();
+          await expectLater(
+            database.unsafeQuery('SELECT 1'),
+            throwsA(isA<TimeoutException>()),
+          );
+          expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+        } finally {
+          release.complete();
+          await transaction;
+        }
+        expect(
+          (await database.unsafeQuery('SELECT 1')).single.single,
+          1,
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 180)),
+    );
+  });
+
   group('Given an embedded database pool with a query still running,', () {
     late DatabasePoolManager poolManager;
     late Future<void> query;
