@@ -13,7 +13,18 @@ abstract class Include {
 /// Defines what tables to join when querying a table.
 abstract class IncludeObject extends Include {}
 
-/// Defines what tables to join when querying a table.
+/// Defines a list relation to load when querying a table.
+///
+/// Unlike object relations, which are joined into the query that loads their
+/// parent, list relations are loaded with additional queries. This also applies
+/// to nested list relations.
+///
+/// On PostgreSQL, those queries can observe different committed snapshots,
+/// even within a transaction using the default read-committed isolation level.
+/// To read a consistent snapshot of the parent and its included lists, execute
+/// the query in a transaction with [IsolationLevel.repeatableRead] or
+/// [IsolationLevel.serializable] and pass the transaction to the query.
+/// Be prepared to retry transactions when required by the isolation level.
 abstract class IncludeList extends Include {
   /// Constructs a new [IncludeList] object.
   IncludeList({
