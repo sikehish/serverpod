@@ -84,6 +84,12 @@ enum ServerpodEnv {
   /// The maximum number of connections in the database pool.
   databaseMaxConnectionCount,
 
+  /// PostgreSQL connection and pool acquisition timeout in milliseconds.
+  databaseConnectionTimeout,
+
+  /// PostgreSQL default query timeout in milliseconds.
+  databaseQueryTimeout,
+
   /// The dialect of the database.
   databaseDialect,
 
@@ -253,6 +259,8 @@ enum ServerpodEnv {
       (ServerpodEnv.databaseRequireSsl) => 'requireSsl',
       (ServerpodEnv.databaseIsUnixSocket) => 'isUnixSocket',
       (ServerpodEnv.databaseMaxConnectionCount) => 'maxConnectionCount',
+      (ServerpodEnv.databaseConnectionTimeout) => 'connectionTimeout',
+      (ServerpodEnv.databaseQueryTimeout) => 'queryTimeout',
       (ServerpodEnv.databaseDialect) => 'dialect',
       (ServerpodEnv.databaseFilePath) => 'filePath',
       (ServerpodEnv.databaseDataPath) => 'dataPath',
@@ -324,6 +332,9 @@ enum ServerpodEnv {
         'SERVERPOD_DATABASE_IS_UNIX_SOCKET',
       (ServerpodEnv.databaseMaxConnectionCount) =>
         'SERVERPOD_DATABASE_MAX_CONNECTION_COUNT',
+      (ServerpodEnv.databaseConnectionTimeout) =>
+        'SERVERPOD_DATABASE_CONNECTION_TIMEOUT',
+      (ServerpodEnv.databaseQueryTimeout) => 'SERVERPOD_DATABASE_QUERY_TIMEOUT',
       (ServerpodEnv.databaseDialect) => 'SERVERPOD_DATABASE_DIALECT',
       (ServerpodEnv.databaseFilePath) => 'SERVERPOD_DATABASE_FILE_PATH',
       (ServerpodEnv.databaseDataPath) => 'SERVERPOD_DATABASE_DATA_PATH',

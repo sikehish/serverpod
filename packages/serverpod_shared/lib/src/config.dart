@@ -628,6 +628,14 @@ abstract class DatabaseConfig {
   /// If the limit is `null`, the number of connections will be unlimited.
   final int? maxConnectionCount;
 
+  /// PostgreSQL connection and pool acquisition timeout. When omitted, the
+  /// driver default applies. Not used for SQLite.
+  final Duration? connectionTimeout;
+
+  /// PostgreSQL default query timeout. When omitted, Serverpod uses one minute.
+  /// Explicit per-query timeouts still take precedence. Not used for SQLite.
+  final Duration? queryTimeout;
+
   /// Database dialect.
   final DatabaseDialect dialect;
 
@@ -642,8 +650,13 @@ abstract class DatabaseConfig {
     required this.isUnixSocket,
     required this.searchPaths,
     this.maxConnectionCount = defaultMaxConnectionCount,
+    this.connectionTimeout,
+    this.queryTimeout,
     required this.dialect,
-  });
+  }) {
+    _validatePositiveTimeout(connectionTimeout, 'connectionTimeout');
+    _validatePositiveTimeout(queryTimeout, 'queryTimeout');
+  }
 
   /// Creates a new [DatabaseConfig] (PostgreSQL by default).
   factory DatabaseConfig({
@@ -656,6 +669,8 @@ abstract class DatabaseConfig {
     bool isUnixSocket = false,
     List<String>? searchPaths,
     int? maxConnectionCount = defaultMaxConnectionCount,
+    Duration? connectionTimeout,
+    Duration? queryTimeout,
     DatabaseDialect dialect = DatabaseDialect.postgres,
     String? dataPath,
   }) => switch (dialect) {
@@ -669,6 +684,8 @@ abstract class DatabaseConfig {
       isUnixSocket: isUnixSocket,
       searchPaths: searchPaths,
       maxConnectionCount: maxConnectionCount,
+      connectionTimeout: connectionTimeout,
+      queryTimeout: queryTimeout,
       dataPath: dataPath,
     ),
     DatabaseDialect.sqlite => SqliteDatabaseConfig(
@@ -755,6 +772,8 @@ class PostgresDatabaseConfig extends DatabaseConfig {
     super.isUnixSocket = false,
     super.searchPaths,
     super.maxConnectionCount,
+    super.connectionTimeout,
+    super.queryTimeout,
     this.dataPath,
   }) : super._(dialect: DatabaseDialect.postgres);
 
@@ -768,6 +787,8 @@ class PostgresDatabaseConfig extends DatabaseConfig {
     String user = 'postgres',
     required String name,
     int? maxConnectionCount,
+    Duration? connectionTimeout,
+    Duration? queryTimeout,
   }) : this(
          host: '',
          port: 0,
@@ -775,6 +796,8 @@ class PostgresDatabaseConfig extends DatabaseConfig {
          password: '',
          name: name,
          maxConnectionCount: maxConnectionCount,
+         connectionTimeout: connectionTimeout,
+         queryTimeout: queryTimeout,
          dataPath: dataPath,
        );
 
@@ -790,6 +813,8 @@ class PostgresDatabaseConfig extends DatabaseConfig {
     isUnixSocket: isUnixSocket,
     searchPaths: searchPaths,
     maxConnectionCount: maxConnectionCount,
+    connectionTimeout: connectionTimeout,
+    queryTimeout: queryTimeout,
     dataPath: dataPath,
   );
 
@@ -804,6 +829,8 @@ class PostgresDatabaseConfig extends DatabaseConfig {
     isUnixSocket: isUnixSocket,
     searchPaths: searchPaths,
     maxConnectionCount: maxConnectionCount,
+    connectionTimeout: connectionTimeout,
+    queryTimeout: queryTimeout,
     dataPath: dataPath,
   );
 
@@ -827,6 +854,8 @@ class PostgresDatabaseConfig extends DatabaseConfig {
       isUnixSocket: isUnixSocket,
       searchPaths: searchPaths,
       maxConnectionCount: maxConnectionCount,
+      connectionTimeout: connectionTimeout,
+      queryTimeout: queryTimeout,
       dataPath: path.normalize(path.join(baseDirectory, dataPath)),
     );
   }
@@ -887,6 +916,14 @@ class PostgresDatabaseConfig extends DatabaseConfig {
         dbSetup[ServerpodEnv.databaseSearchPaths.configKey],
       ),
       maxConnectionCount: maxConnectionCount,
+      connectionTimeout: _parseDatabaseTimeout(
+        dbSetup[ServerpodEnv.databaseConnectionTimeout.configKey],
+        ServerpodEnv.databaseConnectionTimeout.configKey,
+      ),
+      queryTimeout: _parseDatabaseTimeout(
+        dbSetup[ServerpodEnv.databaseQueryTimeout.configKey],
+        ServerpodEnv.databaseQueryTimeout.configKey,
+      ),
       dataPath: dataPath,
     );
   }
@@ -896,6 +933,20 @@ class PostgresDatabaseConfig extends DatabaseConfig {
     var str = super.toString();
     if (dataPath != null) str += 'database data path: $dataPath\n';
     return str;
+  }
+}
+
+Duration? _parseDatabaseTimeout(Object? value, String key) {
+  if (value == null) return null;
+  if (value is! int || value <= 0) {
+    throw ArgumentError.value(value, key, 'Expected positive milliseconds.');
+  }
+  return Duration(milliseconds: value);
+}
+
+void _validatePositiveTimeout(Duration? value, String name) {
+  if (value != null && value <= Duration.zero) {
+    throw ArgumentError.value(value, name, 'Expected a positive duration.');
   }
 }
 
@@ -1539,6 +1590,8 @@ Map? _databaseConfigMap(Map configMap, Map<String, String> environment) {
     (ServerpodEnv.databaseIsUnixSocket, bool.parse),
     (ServerpodEnv.databaseSearchPaths, null),
     (ServerpodEnv.databaseMaxConnectionCount, int.parse),
+    (ServerpodEnv.databaseConnectionTimeout, int.parse),
+    (ServerpodEnv.databaseQueryTimeout, int.parse),
     (ServerpodEnv.databaseDataPath, null),
   ]);
 }
