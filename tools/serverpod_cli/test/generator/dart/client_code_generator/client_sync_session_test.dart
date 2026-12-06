@@ -59,6 +59,7 @@ void main() {
             r'    bool runMigrations = true,\n'
             r'    bool isDebugMode = false,\n'
             r'    _i[a-z0-9]+\.UuidValue\? persistentUserId,\n'
+            r'    _i[a-z0-9]+\.SqliteOpenFactoryBuilder\? openFactoryBuilder,\n'
             r'  \}\)',
           ),
         );
@@ -75,6 +76,7 @@ void main() {
               r'        path,\n'
               r'        runMigrations: runMigrations,\n'
               r'        isDebugMode: isDebugMode,\n'
+              r'        openFactoryBuilder: openFactoryBuilder,\n'
               r'      \),\n'
               r'      syncTables: _i[a-z0-9]+\.syncTables,\n'
               r'      persistentUserId: persistentUserId,\n'

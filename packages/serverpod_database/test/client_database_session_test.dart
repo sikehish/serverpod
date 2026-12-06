@@ -4,6 +4,8 @@ import 'package:path/path.dart' as p;
 import 'package:serverpod_database/serverpod_database.dart';
 import 'package:serverpod_shared/log.dart' as shared;
 import 'package:serverpod_shared/log_io.dart' show TestLogWriter;
+import 'package:sqlite_async/native.dart';
+import 'package:sqlite_async/sqlite_async.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -22,6 +24,28 @@ void main() {
       await tempDir.delete(recursive: true);
     }
   });
+
+  test(
+    'Given a custom open factory, '
+    'when opening a client database session, '
+    'then migrations run and connection initialization is applied.',
+    () async {
+      session = await ClientDatabaseSession.open(
+        databasePath,
+        _TestSerializationManager(),
+        clientMigrations: [_testClientMigration()],
+        openFactoryBuilder: (path, options) =>
+            _TestOpenFactory(path: path, sqliteOptions: options),
+      );
+
+      final result = await session.db.unsafeQuery('PRAGMA cache_size');
+      expect(result.single.single, -321);
+      final tables = await session.db.unsafeQuery(
+        "SELECT name FROM sqlite_master WHERE name = 'example'",
+      );
+      expect(tables, hasLength(1));
+    },
+  );
 
   test(
     'Given a client migration registry, '
@@ -189,4 +213,14 @@ COMMIT;
     migrationSql: definitionSql,
     definitionSql: definitionSql,
   );
+}
+
+final class _TestOpenFactory extends NativeSqliteOpenFactory {
+  _TestOpenFactory({required super.path, required super.sqliteOptions});
+
+  @override
+  List<String> pragmaStatements(SqliteOpenOptions options) => [
+    ...super.pragmaStatements(options),
+    'PRAGMA cache_size = -321',
+  ];
 }

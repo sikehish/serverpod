@@ -137,10 +137,13 @@ class Client extends _isc.ServerpodClientShared {
   /// If [isDebugMode] is true, the database integrity will be verified after
   /// the migrations are applied to provide feedback of possible issues. On a
   /// Flutter application, this should be set to [kDebugMode].
+  ///
+  /// [openFactoryBuilder] customizes initialization of each SQLite connection.
   _ida.Future<_isd.ClientDatabaseSession> createSession(
     String path, {
     bool runMigrations = true,
     bool isDebugMode = false,
+    _isd.SqliteOpenFactoryBuilder? openFactoryBuilder,
   }) async {
     return await _isd.ClientDatabaseSession.open(
       path,
@@ -148,6 +151,7 @@ class Client extends _isc.ServerpodClientShared {
       clientMigrations: MigrationRegistry.migrations,
       runMigrations: runMigrations,
       isDebugMode: isDebugMode,
+      openFactoryBuilder: openFactoryBuilder,
     );
   }
 }

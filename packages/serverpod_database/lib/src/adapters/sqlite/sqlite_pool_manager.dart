@@ -7,6 +7,7 @@ import 'package:sqlite_async/sqlite_async.dart';
 
 import '../../interface/database_pool_manager.dart';
 import '../../interface/serialization_manager.dart';
+import '../../interface/sqlite_open_factory.dart';
 import 'value_encoder.dart';
 
 /// Configuration for connecting to a SQLite database.
@@ -41,6 +42,8 @@ class SqlitePoolManager implements DatabasePoolManager {
   /// Interval between planner-statistics maintenance runs.
   final Duration optimizationInterval;
 
+  final SqliteOpenFactoryBuilder? _openFactoryBuilder;
+
   /// The SQLite database instance.
   ///
   /// If the database has not been started yet, this will start it and then
@@ -66,7 +69,8 @@ class SqlitePoolManager implements DatabasePoolManager {
     DatabaseSerializationManager serializationManager,
     this.config, {
     this.optimizationInterval = const Duration(days: 1),
-  }) {
+    SqliteOpenFactoryBuilder? openFactoryBuilder,
+  }) : _openFactoryBuilder = openFactoryBuilder {
     _serializationManager = serializationManager;
   }
 
@@ -83,16 +87,16 @@ class SqlitePoolManager implements DatabasePoolManager {
     if (_databaseStopped) {
       throw StateError('Database stopped. Call `start()` again to restart.');
     }
-    final db = SqliteDatabase(
-      path: config.filePath,
-      options: SqliteOptions(
-        // Reuse statements only within bounded batches, avoiding retention of
-        // literal-bearing SQL across operations.
-        preparedStatementCacheSize: 0,
-        maxReaders:
-            config.maxConnectionCount ?? SqliteOptions.defaultMaxReaders,
-      ),
+    final options = SqliteOptions(
+      // Reuse statements only within bounded batches, avoiding retention of
+      // literal-bearing SQL across operations.
+      preparedStatementCacheSize: 0,
+      maxReaders: config.maxConnectionCount ?? SqliteOptions.defaultMaxReaders,
     );
+    final factory = _openFactoryBuilder?.call(config.filePath, options);
+    final db = factory == null
+        ? SqliteDatabase(path: config.filePath, options: options)
+        : SqliteDatabase.withFactory(factory);
     _db = db;
     await db.execute('PRAGMA foreign_keys = ON');
     await _runOptimization(db);

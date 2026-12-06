@@ -7,6 +7,7 @@ import '../migrations/migration_artifacts.dart';
 import '../migrations/migration_manager.dart';
 import 'database_session.dart';
 import 'serialization_manager.dart';
+import 'sqlite_open_factory.dart';
 
 /// A [DatabaseSession] backed by a local SQLite file, for client-side models
 /// (`database: client` / `database: all`).
@@ -27,27 +28,42 @@ class ClientDatabaseSession implements DatabaseSession {
   /// database integrity will be verified after the migrations are applied to
   /// provide feedback of possible issues. On a Flutter application, this should
   /// be set to [kDebugMode].
+  ///
+  /// [openFactoryBuilder] can customize initialization of each SQLite
+  /// connection before database access, including reader connections.
+  /// The supplied options preserve Serverpod's pool configuration.
   static Future<ClientDatabaseSession> open(
     String path,
     DatabaseSerializationManager serializationManager, {
     List<MigrationVersionSql> clientMigrations = const [],
     bool runMigrations = true,
     bool isDebugMode = false,
+    SqliteOpenFactoryBuilder? openFactoryBuilder,
   }) async {
     final poolManager = SqlitePoolManager(
       serializationManager,
       SqliteDatabaseConfig(filePath: path),
+      openFactoryBuilder: openFactoryBuilder,
     )..start();
-    await poolManager.started;
-    final session = ClientDatabaseSession._(poolManager);
-    if (runMigrations) {
-      await session._runMigrations(
-        moduleName: serializationManager.getModuleName(),
-        clientMigrations: clientMigrations,
-        isDebugMode: isDebugMode,
-      );
+    try {
+      await poolManager.started;
+      final session = ClientDatabaseSession._(poolManager);
+      if (runMigrations) {
+        await session._runMigrations(
+          moduleName: serializationManager.getModuleName(),
+          clientMigrations: clientMigrations,
+          isDebugMode: isDebugMode,
+        );
+      }
+      return session;
+    } catch (_) {
+      try {
+        await poolManager.stop();
+      } catch (_) {
+        // Startup may already have failed. Preserve the original error.
+      }
+      rethrow;
     }
-    return session;
   }
 
   Future<void> _runMigrations({
